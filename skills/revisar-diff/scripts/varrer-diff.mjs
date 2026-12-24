@@ -1,0 +1,115 @@
+#!/usr/bin/env node
+// Procura nas linhas ADICIONADAS de um diff coisas que não deveriam subir.
+// Uso: node varrer-diff.mjs [--staged | --base <branch> | --stdin]
+// Saída: 0 = nada grave (pode ter avisos), 1 = achou algo grave, 2 = erro ao rodar.
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import { pathToFileURL } from "node:url";
+
+const JS = /\.(?:[cm]?[jt]sx?|vue|svelte|astro)$/i;
+const TESTE = /(?:^|\/)(?:tests?|__tests__|e2e|spec)\/|[._-](?:test|spec|cy)\.[^/]+$/i;
+
+const REGRAS = [
+  { nivel: "GRAVE", nome: "marcador de conflito", re: /^(?:<{7} |>{7} |\|{7} )/ },
+  { nivel: "GRAVE", nome: "chave privada", re: /-----BEGIN (?:[A-Z]+ )*PRIVATE KEY-----/ },
+  {
+    nivel: "GRAVE",
+    nome: "possível segredo",
+    re: /\b(?:AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{36,}|github_pat_\w{50,}|sk_live_[A-Za-z0-9]{16,}|xox[abprs]-[A-Za-z0-9-]{20,})/,
+  },
+  { nivel: "GRAVE", nome: "debugger esquecido", re: /^\s*debugger\s*;?\s*$/, arquivo: JS },
+  { nivel: "GRAVE", nome: "teste com .only", re: /\b(?:describe|it|test|context)\.only\s*\(/, arquivo: TESTE },
+  { nivel: "AVISO", nome: "console.log", re: /^(?!\s*(?:\/\/|\*)).*\bconsole\.(?:log|debug)\s*\(/, arquivo: JS },
+  { nivel: "AVISO", nome: "pendência no código", re: /(?:\/\/|#|\/\*|<!--|--)\s*(?:TODO|FIXME|XXX|HACK)\b/ },
+];
+
+// Nomes com acento ou espaço chegam entre aspas quando core.quotePath está ligado.
+function lerCaminho(bruto) {
+  let c = bruto.replace(/\t$/, "");
+  if (c.startsWith('"') && c.endsWith('"')) {
+    const simples = { n: 10, t: 9, r: 13, '"': 34, "\\": 92 };
+    const bytes = [];
+    const partes = c.slice(1, -1).match(/\\[0-7]{3}|\\.|[^\\]+/g) ?? [];
+    for (const p of partes) {
+      if (/^\\[0-7]{3}$/.test(p)) bytes.push(parseInt(p.slice(1), 8));
+      else if (p[0] === "\\") bytes.push(simples[p[1]] ?? p.charCodeAt(1));
+      else bytes.push(...Buffer.from(p));
+    }
+    c = Buffer.from(bytes).toString("utf8");
+  }
+  return c.replace(/^b\//, "");
+}
+
+export function varrer(diff) {
+  const achados = [];
+  let arquivo = "";
+  let linha = 0;
+  // Linhas que ainda faltam no trecho atual. Sem isso, uma linha de código
+  // adicionada como "++ x" seria confundida com o cabeçalho "+++ arquivo".
+  let faltaAntiga = 0;
+  let faltaNova = 0;
+
+  for (const bruta of diff.split("\n")) {
+    const texto = bruta.replace(/\r$/, "");
+    if (faltaAntiga <= 0 && faltaNova <= 0) {
+      if (texto.startsWith("+++ ")) arquivo = lerCaminho(texto.slice(4));
+      const trecho = /^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/.exec(texto);
+      if (trecho) {
+        faltaAntiga = Number(trecho[1] ?? 1);
+        linha = Number(trecho[2]);
+        faltaNova = Number(trecho[3] ?? 1);
+      }
+      continue;
+    }
+    if (texto.startsWith("\\")) continue; // "\ No newline at end of file"
+    if (texto.startsWith("-")) {
+      faltaAntiga--;
+      continue;
+    }
+    if (texto.startsWith("+")) {
+      const conteudo = texto.slice(1);
+      for (const r of REGRAS) {
+        if (r.arquivo && !r.arquivo.test(arquivo)) continue;
+        if (r.re.test(conteudo)) achados.push({ nivel: r.nivel, nome: r.nome, arquivo, linha });
+      }
+    } else {
+      faltaAntiga--;
+    }
+    faltaNova--;
+    linha++;
+  }
+  return achados;
+}
+
+function obterDiff(args) {
+  if (args.includes("--stdin")) return fs.readFileSync(0, "utf8");
+  // Opções fixas: a configuração de diff de cada pessoa não pode mudar o formato.
+  const git = ["diff", "--no-color", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/"];
+  const i = args.indexOf("--base");
+  if (i >= 0) {
+    const base = args[i + 1];
+    if (!base || base.startsWith("-")) throw new Error("faltou o nome da branch depois de --base");
+    git.push(`${base}...HEAD`);
+  } else {
+    git.push(args.includes("--staged") ? "--staged" : "HEAD");
+  }
+  git.push("--");
+  return execFileSync("git", git, { encoding: "utf8", maxBuffer: 256 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] });
+}
+
+function principal() {
+  let achados;
+  try {
+    achados = varrer(obterDiff(process.argv.slice(2)));
+  } catch (e) {
+    console.error(`Não consegui ler o diff: ${(e.stderr || e.message).toString().trim()}`);
+    return 2;
+  }
+  achados.sort((a, b) => (a.nivel === b.nivel ? 0 : a.nivel === "GRAVE" ? -1 : 1));
+  for (const a of achados) console.log(`${a.nivel} ${a.arquivo}:${a.linha} ${a.nome}`);
+  const graves = achados.filter((a) => a.nivel === "GRAVE").length;
+  console.log(`${graves} grave(s), ${achados.length - graves} aviso(s).`);
+  return graves ? 1 : 0;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href) process.exitCode = principal();

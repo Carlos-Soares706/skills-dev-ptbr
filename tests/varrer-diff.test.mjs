@@ -1,0 +1,65 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync, spawnSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { varrer } from "../skills/revisar-diff/scripts/varrer-diff.mjs";
+
+const script = fileURLToPath(new URL("../skills/revisar-diff/scripts/varrer-diff.mjs", import.meta.url));
+const diff = (arquivo, ...linhas) =>
+  `diff --git a/${arquivo} b/${arquivo}\n--- a/${arquivo}\n+++ b/${arquivo}\n@@ -0,0 +1,${linhas.length} @@\n` +
+  linhas.map((l) => `+${l}`).join("\n") + "\n";
+const nomes = (...a) => varrer(diff(...a)).map((x) => x.nome);
+// Montados em partes para o repositório não conter nada com cara de segredo.
+const falsoAws = "AKIA" + "A1".repeat(8);
+const falsoGithub = "gh" + "p_" + "a1".repeat(18);
+
+test("acha cada tipo de problema", () => {
+  assert.deepEqual(nomes("a.txt", "<".repeat(7) + " HEAD"), ["marcador de conflito"]);
+  assert.deepEqual(nomes("a.pem", "-----BEGIN RSA " + "PRIVATE KEY-----"), ["chave privada"]);
+  assert.deepEqual(nomes("a.ts", `const k = "${falsoAws}"`), ["possível segredo"]);
+  assert.deepEqual(nomes("a.yml", `token: ${falsoGithub}`), ["possível segredo"]);
+  assert.deepEqual(nomes("a.ts", "  debugger;"), ["debugger esquecido"]);
+  assert.deepEqual(nomes("src/a.test.ts", "it.only('x', () => {})"), ["teste com .only"]);
+  assert.deepEqual(nomes("a.tsx", "console.log(x)"), ["console.log"]);
+  assert.deepEqual(nomes("a.py", "# TODO: tratar erro"), ["pendência no código"]);
+});
+test("não confunde código normal com problema", () => {
+  assert.deepEqual(nomes("a.md", "Título", "=======", "use console.log(x)"), []);
+  assert.deepEqual(nomes("a.ts", "// console.log(x)", "console.error(e)", "const debuggerAtivo = 1"), []);
+  assert.deepEqual(nomes("a.ts", "const todo = lista", "form.only(campos)"), []);
+});
+test("olha só as linhas adicionadas e acerta o número da linha", () => {
+  const d = "--- a/x.js\n+++ b/x.js\n@@ -10,3 +10,3 @@ f()\n ctx\n-console.log(1)\n+console.log(2)\n fim\n@@ -40 +40,2 @@\n a\n+debugger\n";
+  assert.deepEqual(varrer(d).map((a) => `${a.arquivo}:${a.linha}`), ["x.js:11", "x.js:41"]);
+});
+test("não confunde código que começa com ++ ou -- com cabeçalho", () => {
+  const d = "--- a/x.js\n+++ b/x.js\n@@ -1,2 +1,2 @@\n--- a\n-b\n+++ i\n+debugger\n";
+  assert.deepEqual(varrer(d).map((a) => `${a.arquivo}:${a.linha}`), ["x.js:2"]);
+});
+test("roda num repositório real, com acento no nome e sem mostrar o segredo", (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "varrer-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const git = (...a) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", ...a], { cwd: dir, stdio: "pipe" });
+  const rodar = (...a) => spawnSync(process.execPath, [script, ...a], { cwd: dir, encoding: "utf8" });
+  git("init", "-q", "-b", "main");
+  fs.writeFileSync(path.join(dir, "ação nova.js"), "let a = 1;\n");
+  git("add", ".");
+  git("commit", "-qm", "inicio");
+  assert.equal(rodar().status, 0);
+
+  fs.appendFileSync(path.join(dir, "ação nova.js"), `const k = "${falsoAws}";\n`);
+  const r = rodar();
+  assert.equal(r.status, 1);
+  assert.match(r.stdout, /GRAVE ação nova\.js:2 possível segredo/);
+  assert.ok(!r.stdout.includes(falsoAws));
+  assert.equal(rodar("--staged").status, 0);
+
+  git("checkout", "-qb", "feat");
+  git("commit", "-qam", "x");
+  assert.equal(rodar("--base", "main").status, 1);
+  assert.equal(rodar("--base", "nao-existe").status, 2);
+  assert.equal(rodar("--base").status, 2);
+});

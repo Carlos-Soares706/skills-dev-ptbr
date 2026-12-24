@@ -1,0 +1,12 @@
+{
+  "name": "skills-dev-ptbr",
+  "owner": { "name": "Carlos-Soares706" },
+  "metadata": { "description": "Skills em português para o dia a dia do programador." },
+  "plugins": [
+    {
+      "name": "skills-dev-ptbr",
+      "source": "./",
+      "description": "Mensagem de commit, revisão de diff e depuração de erros, em português."
+    }
+  ]
+}
