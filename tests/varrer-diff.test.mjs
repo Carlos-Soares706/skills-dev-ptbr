@@ -31,6 +31,18 @@ test("não confunde código normal com problema", () => {
   assert.deepEqual(nomes("a.ts", "// console.log(x)", "console.error(e)", "const debuggerAtivo = 1"), []);
   assert.deepEqual(nomes("a.ts", "const todo = lista", "form.only(campos)"), []);
 });
+test("não acusa .only escrito dentro de um texto entre aspas", () => {
+  const acusados = (linha) => nomes("src/a.test.ts", linha);
+  assert.deepEqual(acusados(`assert.equal(nomes("it.only('x', () => {})"), 1)`), []);
+  assert.deepEqual(acusados("const s = 'test.only(';"), []);
+  assert.deepEqual(acusados("const s = `describe.only(`;"), []);
+  assert.deepEqual(acusados(String.raw`const s = "diz \"it.only(\" aqui";`), []);
+  // O .only de verdade continua acusado, mesmo com aspas por perto.
+  assert.deepEqual(acusados(`it.only("não usa it.only(", () => {})`), ["teste com .only"]);
+  assert.deepEqual(acusados(`const s = "a"; it.only('b', f)`), ["teste com .only"]);
+  assert.deepEqual(acusados(`it.only("don't", f)`), ["teste com .only"]);
+  assert.deepEqual(acusados("it.only(`texto que continua na outra linha"), ["teste com .only"]);
+});
 test("olha só as linhas adicionadas e acerta o número da linha", () => {
   const d = "--- a/x.js\n+++ b/x.js\n@@ -10,3 +10,3 @@ f()\n ctx\n-console.log(1)\n+console.log(2)\n fim\n@@ -40 +40,2 @@\n a\n+debugger\n";
   assert.deepEqual(varrer(d).map((a) => `${a.arquivo}:${a.linha}`), ["x.js:11", "x.js:41"]);

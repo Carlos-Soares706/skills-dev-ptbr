@@ -9,6 +9,10 @@ import { pathToFileURL } from "node:url";
 const JS = /\.(?:[cm]?[jt]sx?|vue|svelte|astro)$/i;
 const TESTE = /(?:^|\/)(?:tests?|__tests__|e2e|spec)\/|[._-](?:test|spec|cy)\.[^/]+$/i;
 
+// Texto entre aspas que abre e fecha na mesma linha. Aspas sem par ficam como estão.
+const ENTRE_ASPAS = /(["'`])(?:\\.|(?!\1)[^\\])*\1/g;
+
+// semTexto: a regra ignora o que está entre aspas.
 const REGRAS = [
   { nivel: "GRAVE", nome: "marcador de conflito", re: /^(?:<{7} |>{7} |\|{7} )/ },
   { nivel: "GRAVE", nome: "chave privada", re: /-----BEGIN (?:[A-Z]+ )*PRIVATE KEY-----/ },
@@ -18,7 +22,13 @@ const REGRAS = [
     re: /\b(?:AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{36,}|github_pat_\w{50,}|sk_live_[A-Za-z0-9]{16,}|xox[abprs]-[A-Za-z0-9-]{20,})/,
   },
   { nivel: "GRAVE", nome: "debugger esquecido", re: /^\s*debugger\s*;?\s*$/, arquivo: JS },
-  { nivel: "GRAVE", nome: "teste com .only", re: /\b(?:describe|it|test|context)\.only\s*\(/, arquivo: TESTE },
+  {
+    nivel: "GRAVE",
+    nome: "teste com .only",
+    re: /\b(?:describe|it|test|context)\.only\s*\(/,
+    arquivo: TESTE,
+    semTexto: true,
+  },
   { nivel: "AVISO", nome: "console.log", re: /^(?!\s*(?:\/\/|\*)).*\bconsole\.(?:log|debug)\s*\(/, arquivo: JS },
   { nivel: "AVISO", nome: "pendência no código", re: /(?:\/\/|#|\/\*|<!--|--)\s*(?:TODO|FIXME|XXX|HACK)\b/ },
 ];
@@ -70,7 +80,8 @@ export function varrer(diff) {
       const conteudo = texto.slice(1);
       for (const r of REGRAS) {
         if (r.arquivo && !r.arquivo.test(arquivo)) continue;
-        if (r.re.test(conteudo)) achados.push({ nivel: r.nivel, nome: r.nome, arquivo, linha });
+        const alvo = r.semTexto ? conteudo.replace(ENTRE_ASPAS, "$1$1") : conteudo;
+        if (r.re.test(alvo)) achados.push({ nivel: r.nivel, nome: r.nome, arquivo, linha });
       }
     } else {
       faltaAntiga--;
