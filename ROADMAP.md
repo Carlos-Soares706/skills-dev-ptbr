@@ -3,7 +3,7 @@
 De cima para baixo, por prioridade. Cada item é pequeno o bastante para um dia.
 
 - [x] revisar-diff: não acusar `.only` escrito dentro de um texto entre aspas
-- [ ] revisar-diff: incluir os arquivos novos que ainda não estão no Git
+- [x] revisar-diff: incluir os arquivos novos que ainda não estão no Git
 - [ ] revisar-diff: reconhecer `fdescribe`, `fit` e `test.describe.only`
 - [ ] revisar-diff: apontar `print(` e `breakpoint()` esquecidos em Python
 - [ ] revisar-diff: permitir ignorar uma linha com um comentário

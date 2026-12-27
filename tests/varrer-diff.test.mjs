@@ -75,3 +75,38 @@ test("roda num repositório real, com acento no nome e sem mostrar o segredo", (
   assert.equal(rodar("--base", "nao-existe").status, 2);
   assert.equal(rodar("--base").status, 2);
 });
+test("inclui os arquivos novos que ainda não estão no Git", (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "varrer-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const git = (...a) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", ...a], { cwd: dir, stdio: "pipe" });
+  const rodar = (cwd, ...a) => spawnSync(process.execPath, [script, ...a], { cwd, encoding: "utf8" });
+  const escrever = (nome, conteudo) => fs.writeFileSync(path.join(dir, nome), conteudo);
+  git("init", "-q", "-b", "main");
+  fs.mkdirSync(path.join(dir, "sub"));
+  escrever(".gitignore", "ignorado.js\n");
+  escrever("sub/a.js", "let a = 1;\n");
+  git("add", ".");
+  git("commit", "-qm", "inicio");
+
+  escrever("ação nova.js", `let b = 2;\r\nconst k = "${falsoAws}";\r\ndebugger`);
+  escrever("ignorado.js", "debugger\n");
+  escrever("imagem.js", Buffer.from("\0\ndebugger\n"));
+  // Outro repositório dentro deste: o Git lista só a pasta.
+  fs.mkdirSync(path.join(dir, "outro"));
+  execFileSync("git", ["init", "-q"], { cwd: path.join(dir, "outro"), stdio: "pipe" });
+  escrever("outro/b.js", "debugger\n");
+
+  // De uma subpasta o resultado é o mesmo: o diff também olha o repositório todo.
+  for (const cwd of [dir, path.join(dir, "sub")]) {
+    const r = rodar(cwd);
+    assert.equal(r.status, 1, r.stderr);
+    assert.deepEqual(r.stdout.trim().split("\n"), [
+      "GRAVE ação nova.js:2 possível segredo",
+      "GRAVE ação nova.js:3 debugger esquecido",
+      "2 grave(s), 0 aviso(s).",
+    ]);
+  }
+  // Os outros modos continuam olhando só o que foi pedido.
+  assert.equal(rodar(dir, "--staged").status, 0);
+  assert.equal(rodar(dir, "--base", "main").status, 0);
+});

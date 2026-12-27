@@ -9,14 +9,14 @@ O objetivo é achar o que quebraria em produção. Gosto pessoal não é achado.
 
 ## 1. Escolha o que revisar
 
-- Mudanças ainda sem commit: `git diff HEAD`. Arquivos novos fora do stage não aparecem nele: veja `git status --short` e leia esses arquivos também.
+- Mudanças ainda sem commit: `git diff HEAD`. Arquivos novos fora do stage não aparecem nele: na raiz do projeto, liste com `git ls-files --others --exclude-standard` e leia esses arquivos também.
 - Uma branch inteira: `git diff <base>...HEAD`, com a branch principal como base.
 
-Se o diff estiver vazio, diga isso e pare.
+Se o diff estiver vazio e não houver arquivo novo, diga isso e pare.
 
 ## 2. Rode a varredura automática
 
-O script fica na pasta desta skill e olha só as linhas adicionadas:
+O script fica na pasta desta skill e olha só as linhas adicionadas. Sem opção, inclui os arquivos novos que ainda não passaram por `git add`, menos os que o `.gitignore` esconde:
 
 ```bash
 node <pasta-da-skill>/scripts/varrer-diff.mjs                  # tudo que ainda não tem commit

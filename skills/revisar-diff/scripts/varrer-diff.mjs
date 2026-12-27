@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 // Procura nas linhas ADICIONADAS de um diff coisas que não deveriam subir.
+// Sem opção, olha tudo que ainda não tem commit, inclusive os arquivos novos.
 // Uso: node varrer-diff.mjs [--staged | --base <branch> | --stdin]
 // Saída: 0 = nada grave (pode ter avisos), 1 = achou algo grave, 2 = erro ao rodar.
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
+import path from "node:path";
 import { pathToFileURL } from "node:url";
 
 const JS = /\.(?:[cm]?[jt]sx?|vue|svelte|astro)$/i;
@@ -50,6 +52,16 @@ function lerCaminho(bruto) {
   return c.replace(/^b\//, "");
 }
 
+function varrerLinha(conteudo, arquivo, linha) {
+  const achados = [];
+  for (const r of REGRAS) {
+    if (r.arquivo && !r.arquivo.test(arquivo)) continue;
+    const alvo = r.semTexto ? conteudo.replace(ENTRE_ASPAS, "$1$1") : conteudo;
+    if (r.re.test(alvo)) achados.push({ nivel: r.nivel, nome: r.nome, arquivo, linha });
+  }
+  return achados;
+}
+
 export function varrer(diff) {
   const achados = [];
   let arquivo = "";
@@ -77,17 +89,35 @@ export function varrer(diff) {
       continue;
     }
     if (texto.startsWith("+")) {
-      const conteudo = texto.slice(1);
-      for (const r of REGRAS) {
-        if (r.arquivo && !r.arquivo.test(arquivo)) continue;
-        const alvo = r.semTexto ? conteudo.replace(ENTRE_ASPAS, "$1$1") : conteudo;
-        if (r.re.test(alvo)) achados.push({ nivel: r.nivel, nome: r.nome, arquivo, linha });
-      }
+      achados.push(...varrerLinha(texto.slice(1), arquivo, linha));
     } else {
       faltaAntiga--;
     }
     faltaNova--;
     linha++;
+  }
+  return achados;
+}
+
+function rodarGit(args, cwd) {
+  return execFileSync("git", args, { cwd, encoding: "utf8", maxBuffer: 256 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] });
+}
+
+// O git diff não mostra arquivo que nunca passou por git add.
+function varrerNovos() {
+  // A partir da raiz, para ver o repositório todo e dar o mesmo caminho que o diff.
+  const raiz = rodarGit(["rev-parse", "--show-toplevel"]).replace(/\r?\n$/, "");
+  const achados = [];
+  for (const arquivo of rodarGit(["ls-files", "--others", "--exclude-standard", "-z"], raiz).split("\0")) {
+    if (!arquivo) continue;
+    const caminho = path.join(raiz, arquivo);
+    // Pula link e pasta de outro repositório.
+    if (!fs.lstatSync(caminho).isFile()) continue;
+    const bytes = fs.readFileSync(caminho);
+    // Mesmo critério do Git para arquivo binário.
+    if (bytes.subarray(0, 8000).includes(0)) continue;
+    const linhas = bytes.toString("utf8").split("\n");
+    linhas.forEach((l, i) => achados.push(...varrerLinha(l.replace(/\r$/, ""), arquivo, i + 1)));
   }
   return achados;
 }
@@ -105,13 +135,15 @@ function obterDiff(args) {
     git.push(args.includes("--staged") ? "--staged" : "HEAD");
   }
   git.push("--");
-  return execFileSync("git", git, { encoding: "utf8", maxBuffer: 256 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] });
+  return rodarGit(git);
 }
 
 function principal() {
   let achados;
   try {
-    achados = varrer(obterDiff(process.argv.slice(2)));
+    const args = process.argv.slice(2);
+    achados = varrer(obterDiff(args));
+    if (!["--stdin", "--base", "--staged"].some((o) => args.includes(o))) achados.push(...varrerNovos());
   } catch (e) {
     console.error(`Não consegui ler o diff: ${(e.stderr || e.message).toString().trim()}`);
     return 2;
