@@ -43,6 +43,37 @@ test("não acusa .only escrito dentro de um texto entre aspas", () => {
   assert.deepEqual(acusados(`it.only("don't", f)`), ["teste com .only"]);
   assert.deepEqual(acusados("it.only(`texto que continua na outra linha"), ["teste com .only"]);
 });
+test("reconhece as outras formas de rodar um teste só", () => {
+  const formas = [
+    "fdescribe('grupo', () => {",
+    "  fit('caso', () => {})",
+    "fit(",
+    "fdescribe(Carrinho.name, () => {",
+    "fit.each([[1, 2]])('soma %i', f)",
+    "fdescribe.each`",
+    "fit.failing('caso', f)",
+    "it.only.each([1, 2])('caso %i', f)",
+    "test.only.each`a | b`('caso', f)",
+    "test.only.failing('caso', f)",
+    "test.concurrent.only.each([1])('caso', f)",
+    "test.describe.only('grupo', () => {",
+    "test.describe.serial.only(() => {",
+    "test.describe.parallel.only('grupo', () => {",
+  ];
+  for (const f of formas) assert.deepEqual(nomes("src/a.test.ts", f), [f.includes(".only") ? "teste com .only" : "teste com fit ou fdescribe"], f);
+});
+test("não confunde a palavra fit com teste", () => {
+  const linhas = [
+    "// small + medium fit (50 + 700 = 750); large is dropped.",
+    "modelo.fit('dados', 10)",
+    "const r = fit(50, 700)",
+    "benefit('x')",
+    "const s = \"fit('caso')\"",
+  ];
+  for (const l of linhas) assert.deepEqual(nomes("src/a.test.ts", l), [], l);
+  assert.deepEqual(nomes("src/a.ts", "fit('contain')"), []);
+  assert.deepEqual(nomes("tests/test_a.py", "fit('dados')"), []);
+});
 test("olha só as linhas adicionadas e acerta o número da linha", () => {
   const d = "--- a/x.js\n+++ b/x.js\n@@ -10,3 +10,3 @@ f()\n ctx\n-console.log(1)\n+console.log(2)\n fim\n@@ -40 +40,2 @@\n a\n+debugger\n";
   assert.deepEqual(varrer(d).map((a) => `${a.arquivo}:${a.linha}`), ["x.js:11", "x.js:41"]);

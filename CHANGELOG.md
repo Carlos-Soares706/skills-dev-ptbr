@@ -1,5 +1,9 @@
 # Mudanças
 
+## 0.3.0 - 2026-12-28
+
+- revisar-diff: a varredura agora acusa `fit` e `fdescribe` esquecidos em testes de JavaScript e TypeScript, e as formas compostas do `.only`, como `it.only.each` e `test.describe.serial.only`. Antes, elas passavam sem aviso e só parte dos testes rodava.
+
 ## 0.2.0 - 2026-12-27
 
 - revisar-diff: a varredura sem opção agora inclui os arquivos novos que ainda não passaram por `git add`. Antes, um segredo num arquivo recém-criado não era apontado.

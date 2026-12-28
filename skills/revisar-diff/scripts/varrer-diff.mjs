@@ -14,6 +14,7 @@ const TESTE = /(?:^|\/)(?:tests?|__tests__|e2e|spec)\/|[._-](?:test|spec|cy)\.[^
 // Texto entre aspas que abre e fecha na mesma linha. Aspas sem par ficam como estão.
 const ENTRE_ASPAS = /(["'`])(?:\\.|(?!\1)[^\\])*\1/g;
 
+// arquivo: o caminho precisa casar com todos os padrões.
 // semTexto: a regra ignora o que está entre aspas.
 const REGRAS = [
   { nivel: "GRAVE", nome: "marcador de conflito", re: /^(?:<{7} |>{7} |\|{7} )/ },
@@ -23,15 +24,24 @@ const REGRAS = [
     nome: "possível segredo",
     re: /\b(?:AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{36,}|github_pat_\w{50,}|sk_live_[A-Za-z0-9]{16,}|xox[abprs]-[A-Za-z0-9-]{20,})/,
   },
-  { nivel: "GRAVE", nome: "debugger esquecido", re: /^\s*debugger\s*;?\s*$/, arquivo: JS },
+  { nivel: "GRAVE", nome: "debugger esquecido", re: /^\s*debugger\s*;?\s*$/, arquivo: [JS] },
   {
     nivel: "GRAVE",
     nome: "teste com .only",
-    re: /\b(?:describe|it|test|context)\.only\s*\(/,
-    arquivo: TESTE,
+    // Inclui as formas compostas: test.describe.serial.only( e it.only.each(
+    re: /\b(?:describe|it|test|context)(?:\.(?:describe|concurrent|sequential|serial|parallel))*\.only(?:\.(?:each|failing|concurrent|sequential))*\s*[(`]/,
+    arquivo: [TESTE],
     semTexto: true,
   },
-  { nivel: "AVISO", nome: "console.log", re: /^(?!\s*(?:\/\/|\*)).*\bconsole\.(?:log|debug)\s*\(/, arquivo: JS },
+  {
+    nivel: "GRAVE",
+    nome: "teste com fit ou fdescribe",
+    // "fit" também é palavra comum: só vale com um texto logo depois do parêntese, ou com a linha acabando nele.
+    re: /(?<![\w$.])(?:fdescribe\s*\(|fit(?:\.failing)?\s*\(\s*(?:["'`]|$)|(?:fdescribe|fit)(?:\.failing)?\.each\s*[(`])/,
+    arquivo: [TESTE, JS],
+    semTexto: true,
+  },
+  { nivel: "AVISO", nome: "console.log", re: /^(?!\s*(?:\/\/|\*)).*\bconsole\.(?:log|debug)\s*\(/, arquivo: [JS] },
   { nivel: "AVISO", nome: "pendência no código", re: /(?:\/\/|#|\/\*|<!--|--)\s*(?:TODO|FIXME|XXX|HACK)\b/ },
 ];
 
@@ -55,7 +65,7 @@ function lerCaminho(bruto) {
 function varrerLinha(conteudo, arquivo, linha) {
   const achados = [];
   for (const r of REGRAS) {
-    if (r.arquivo && !r.arquivo.test(arquivo)) continue;
+    if (r.arquivo && !r.arquivo.every((re) => re.test(arquivo))) continue;
     const alvo = r.semTexto ? conteudo.replace(ENTRE_ASPAS, "$1$1") : conteudo;
     if (r.re.test(alvo)) achados.push({ nivel: r.nivel, nome: r.nome, arquivo, linha });
   }
