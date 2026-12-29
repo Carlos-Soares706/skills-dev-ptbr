@@ -9,6 +9,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 
 const JS = /\.(?:[cm]?[jt]sx?|vue|svelte|astro)$/i;
+const PY = /\.pyw?$/i;
 const TESTE = /(?:^|\/)(?:tests?|__tests__|e2e|spec)\/|[._-](?:test|spec|cy)\.[^/]+$/i;
 
 // Texto entre aspas que abre e fecha na mesma linha. Aspas sem par ficam como estão.
@@ -27,6 +28,14 @@ const REGRAS = [
   { nivel: "GRAVE", nome: "debugger esquecido", re: /^\s*debugger\s*;?\s*$/, arquivo: [JS] },
   {
     nivel: "GRAVE",
+    nome: "breakpoint esquecido",
+    // Antes da chamada não pode haver "#" (comentário), ponto (método de outro objeto) nem "def".
+    re: /^[^#]*(?<![\w.])(?<!def )(?:breakpoint|i?pdb\.set_trace)\s*\(\s*\)/,
+    arquivo: [PY],
+    semTexto: true,
+  },
+  {
+    nivel: "GRAVE",
     nome: "teste com .only",
     // Inclui as formas compostas: test.describe.serial.only( e it.only.each(
     re: /\b(?:describe|it|test|context)(?:\.(?:describe|concurrent|sequential|serial|parallel))*\.only(?:\.(?:each|failing|concurrent|sequential))*\s*[(`]/,
@@ -42,6 +51,7 @@ const REGRAS = [
     semTexto: true,
   },
   { nivel: "AVISO", nome: "console.log", re: /^(?!\s*(?:\/\/|\*)).*\bconsole\.(?:log|debug)\s*\(/, arquivo: [JS] },
+  { nivel: "AVISO", nome: "print", re: /^\s*print\s*\((?!.*\bfile\s*=)/, arquivo: [PY] },
   { nivel: "AVISO", nome: "pendência no código", re: /(?:\/\/|#|\/\*|<!--|--)\s*(?:TODO|FIXME|XXX|HACK)\b/ },
 ];
 

@@ -24,7 +24,7 @@ node <pasta-da-skill>/scripts/varrer-diff.mjs --staged         # só o que está
 node <pasta-da-skill>/scripts/varrer-diff.mjs --base main      # a branch atual contra a main
 ```
 
-Ele aponta marcador de conflito, possível segredo, `debugger`, teste com `.only`, `fit` ou `fdescribe` (que faz os outros testes não rodarem), `console.log` e `TODO`. Confira cada item no código: um `console.log` numa ferramenta de linha de comando está certo. O script não mostra o valor dos segredos. Não mostre você também.
+Ele aponta marcador de conflito, possível segredo, `debugger`, teste com `.only`, `fit` ou `fdescribe` (que faz os outros testes não rodarem), `console.log` e `TODO`. Em Python, aponta também `breakpoint()`, `pdb.set_trace()` e `print(` no começo da linha. Confira cada item no código: um `console.log` ou um `print` numa ferramenta de linha de comando está certo. O script não mostra o valor dos segredos. Não mostre você também.
 
 Se um segredo real já foi para um commit, apagar a linha não resolve: avise que a chave precisa ser trocada.
 

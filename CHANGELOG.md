@@ -1,5 +1,9 @@
 # Mudanças
 
+## 0.4.0 - 2026-12-29
+
+- revisar-diff: em arquivos Python, a varredura agora acusa `breakpoint()` e `pdb.set_trace()` esquecidos (grave, porque o programa para ali) e avisa sobre `print(` no começo da linha. `print` com `file=` não é acusado.
+
 ## 0.3.0 - 2026-12-28
 
 - revisar-diff: a varredura agora acusa `fit` e `fdescribe` esquecidos em testes de JavaScript e TypeScript, e as formas compostas do `.only`, como `it.only.each` e `test.describe.serial.only`. Antes, elas passavam sem aviso e só parte dos testes rodava.

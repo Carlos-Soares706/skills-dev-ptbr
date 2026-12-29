@@ -141,3 +141,29 @@ test("inclui os arquivos novos que ainda não estão no Git", (t) => {
   assert.equal(rodar(dir, "--staged").status, 0);
   assert.equal(rodar(dir, "--base", "main").status, 0);
 });
+test("acha breakpoint() e print( esquecidos em Python", () => {
+  for (const l of ["    breakpoint()", "breakpoint()  # tirar depois", "import pdb; pdb.set_trace()", "ipdb.set_trace()"]) {
+    assert.deepEqual(nomes("app/pedido.py", l), ["breakpoint esquecido"], l);
+  }
+  for (const l of ["print(total)", "    print (f'total: {total}')", "print("]) {
+    assert.deepEqual(nomes("app/pedido.py", l), ["print"], l);
+  }
+});
+test("não confunde código Python normal com depuração", () => {
+  const linhas = [
+    "# breakpoint()",
+    "x = 1  # pdb.set_trace()",
+    'ajuda = "use breakpoint() para parar"',
+    "def breakpoint():",
+    "depurador.breakpoint()",
+    "set_breakpoint()",
+    "# print(x)",
+    "    >>> print(total)",
+    "pprint(total)",
+    "relatorio.print()",
+    "print(erro, file=sys.stderr)",
+  ];
+  for (const l of linhas) assert.deepEqual(nomes("app/pedido.py", l), [], l);
+  assert.deepEqual(nomes("src/a.js", "print()", "breakpoint()"), []);
+  assert.deepEqual(nomes("README.md", "breakpoint()"), []);
+});

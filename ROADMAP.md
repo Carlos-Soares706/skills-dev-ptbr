@@ -5,7 +5,7 @@ De cima para baixo, por prioridade. Cada item é pequeno o bastante para um dia.
 - [x] revisar-diff: não acusar `.only` escrito dentro de um texto entre aspas
 - [x] revisar-diff: incluir os arquivos novos que ainda não estão no Git
 - [x] revisar-diff: reconhecer `fdescribe`, `fit` e `test.describe.only`
-- [ ] revisar-diff: apontar `print(` e `breakpoint()` esquecidos em Python
+- [x] revisar-diff: apontar `print(` e `breakpoint()` esquecidos em Python
 - [ ] revisar-diff: permitir ignorar uma linha com um comentário
 - [ ] revisar-diff: apontar arquivo `.env` adicionado ao Git
 - [ ] mensagem-de-commit: exemplo de como usar o script no hook `commit-msg`
