@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Procura nas linhas ADICIONADAS de um diff coisas que não deveriam subir.
 // Sem opção, olha tudo que ainda não tem commit, inclusive os arquivos novos.
+// Um comentário "varrer-diff: ignorar" tira a linha da contagem, mas ela continua listada.
 // Uso: node varrer-diff.mjs [--staged | --base <branch> | --stdin]
 // Saída: 0 = nada grave (pode ter avisos), 1 = achou algo grave, 2 = erro ao rodar.
 import { execFileSync } from "node:child_process";
@@ -14,6 +15,9 @@ const TESTE = /(?:^|\/)(?:tests?|__tests__|e2e|spec)\/|[._-](?:test|spec|cy)\.[^
 
 // Texto entre aspas que abre e fecha na mesma linha. Aspas sem par ficam como estão.
 const ENTRE_ASPAS = /(["'`])(?:\\.|(?!\1)[^\\])*\1/g;
+
+// A marca só vale no começo de um comentário: // # /* <!-- --
+const IGNORAR = /(?:\/\/|#|\/\*|<!--|--)\s*varrer-diff:\s*ignorar(?![\w-])/;
 
 // arquivo: o caminho precisa casar com todos os padrões.
 // semTexto: a regra ignora o que está entre aspas.
@@ -74,10 +78,12 @@ function lerCaminho(bruto) {
 
 function varrerLinha(conteudo, arquivo, linha) {
   const achados = [];
+  const semAspas = conteudo.replace(ENTRE_ASPAS, "$1$1");
+  const ignorada = IGNORAR.test(semAspas);
   for (const r of REGRAS) {
     if (r.arquivo && !r.arquivo.every((re) => re.test(arquivo))) continue;
-    const alvo = r.semTexto ? conteudo.replace(ENTRE_ASPAS, "$1$1") : conteudo;
-    if (r.re.test(alvo)) achados.push({ nivel: r.nivel, nome: r.nome, arquivo, linha });
+    const alvo = r.semTexto ? semAspas : conteudo;
+    if (r.re.test(alvo)) achados.push({ nivel: ignorada ? "IGNORADO" : r.nivel, nome: r.nome, arquivo, linha });
   }
   return achados;
 }
@@ -168,10 +174,13 @@ function principal() {
     console.error(`Não consegui ler o diff: ${(e.stderr || e.message).toString().trim()}`);
     return 2;
   }
-  achados.sort((a, b) => (a.nivel === b.nivel ? 0 : a.nivel === "GRAVE" ? -1 : 1));
+  const ordem = ["GRAVE", "AVISO", "IGNORADO"];
+  achados.sort((a, b) => ordem.indexOf(a.nivel) - ordem.indexOf(b.nivel));
   for (const a of achados) console.log(`${a.nivel} ${a.arquivo}:${a.linha} ${a.nome}`);
   const graves = achados.filter((a) => a.nivel === "GRAVE").length;
-  console.log(`${graves} grave(s), ${achados.length - graves} aviso(s).`);
+  const ignorados = achados.filter((a) => a.nivel === "IGNORADO").length;
+  const resto = ignorados ? `, ${ignorados} ignorado(s)` : "";
+  console.log(`${graves} grave(s), ${achados.length - graves - ignorados} aviso(s)${resto}.`);
   return graves ? 1 : 0;
 }
 

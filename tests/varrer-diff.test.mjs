@@ -167,3 +167,42 @@ test("não confunde código Python normal com depuração", () => {
   assert.deepEqual(nomes("src/a.js", "print()", "breakpoint()"), []);
   assert.deepEqual(nomes("README.md", "breakpoint()"), []);
 });
+test("ignora a linha marcada com comentário, mas mostra o que ignorou", () => {
+  const niveis = (arquivo, linha) => varrer(diff(arquivo, linha)).map((a) => `${a.nivel} ${a.nome}`);
+  const casos = [
+    ["src/a.js", "console.log(total) // varrer-diff: ignorar", "console.log"],
+    ["src/a.ts", "console.log(total); /* varrer-diff: ignorar */", "console.log"],
+    ["app/cli.py", "print(total)  # varrer-diff: ignorar (saída do comando)", "print"],
+    ["a.html", "<!-- TODO: revisar --> <!-- varrer-diff: ignorar -->", "pendência no código"],
+    ["a.sql", "select 1; -- TODO trocar -- varrer-diff: ignorar", "pendência no código"],
+    ["tests/a.env", `CHAVE=${falsoAws} #varrer-diff:ignorar`, "possível segredo"],
+  ];
+  for (const [arquivo, linha, nome] of casos) assert.deepEqual(niveis(arquivo, linha), [`IGNORADO ${nome}`], linha);
+  // Vale só para a própria linha.
+  assert.deepEqual(varrer(diff("src/a.js", "// varrer-diff: ignorar", "debugger")).map((a) => a.nivel), ["GRAVE"]);
+});
+test("não ignora quando a marca não é um comentário", () => {
+  for (const l of [
+    'console.log("// varrer-diff: ignorar")',
+    "console.log('# varrer-diff: ignorar')",
+    "console.log(varrer-diff: ignorar)",
+    "console.log(x) // varrer-diff: ignorarei depois",
+  ]) assert.deepEqual(nomes("src/a.js", l).length, 1, l);
+  for (const l of ['console.log("// varrer-diff: ignorar")', "console.log(x) // varrer-diff: ignorarei depois"]) {
+    assert.equal(varrer(diff("src/a.js", l))[0].nivel, "AVISO", l);
+  }
+});
+test("linha ignorada não derruba a saída e aparece no resumo", () => {
+  const d = diff("src/a.js", `const k = "${falsoAws}"; // varrer-diff: ignorar`, "console.log(1) // varrer-diff: ignorar", "console.log(2)");
+  const d2 = diff("app/a.py", "breakpoint()  # varrer-diff: ignorar");
+  const r = spawnSync(process.execPath, [script, "--stdin"], { input: d + d2, encoding: "utf8" });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.ok(!r.stdout.includes(falsoAws));
+  assert.deepEqual(r.stdout.trim().split("\n"), [
+    "AVISO src/a.js:3 console.log",
+    "IGNORADO src/a.js:1 possível segredo",
+    "IGNORADO src/a.js:2 console.log",
+    "IGNORADO app/a.py:1 breakpoint esquecido",
+    "0 grave(s), 1 aviso(s), 3 ignorado(s).",
+  ]);
+});

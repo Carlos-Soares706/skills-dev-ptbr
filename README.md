@@ -34,6 +34,12 @@ git log -1 --format=%B | node skills/mensagem-de-commit/scripts/validar-commit.m
 node skills/revisar-diff/scripts/varrer-diff.mjs --staged
 ```
 
+Quando a varredura acusa uma linha que está certa, marque a própria linha com um comentário. Ela continua listada como `IGNORADO`, mas não conta como erro:
+
+```js
+console.log(resultado); // varrer-diff: ignorar
+```
+
 Eles saem com código 1 quando acham erro, então servem em hook do Git ou no CI. A varredura ajuda, mas não substitui uma ferramenta dedicada a segredos.
 
 ## Contribuir

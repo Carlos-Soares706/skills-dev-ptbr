@@ -1,5 +1,9 @@
 # Mudanças
 
+## 0.5.0 - 2026-12-30
+
+- revisar-diff: o comentário `varrer-diff: ignorar` tira uma linha da contagem, para falso positivo conhecido, como o `console.log` de uma ferramenta de linha de comando. A linha continua listada como `IGNORADO`, para ninguém esconder um problema sem a revisão ver.
+
 ## 0.4.0 - 2026-12-29
 
 - revisar-diff: em arquivos Python, a varredura agora acusa `breakpoint()` e `pdb.set_trace()` esquecidos (grave, porque o programa para ali) e avisa sobre `print(` no começo da linha. `print` com `file=` não é acusado.
