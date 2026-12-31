@@ -19,6 +19,13 @@ const ENTRE_ASPAS = /(["'`])(?:\\.|(?!\1)[^\\])*\1/g;
 // A marca só vale no começo de um comentário: // # /* <!-- --
 const IGNORAR = /(?:\/\/|#|\/\*|<!--|--)\s*varrer-diff:\s*ignorar(?![\w-])/;
 
+// .env, .env.local, .env.production... Os modelos, como .env.example, são feitos para subir.
+const ENV = /(?:^|\/)\.env(?:\.[^/]*)?$/i;
+const MODELO_ENV = /\.(?:example|sample|template|dist|exemplo|modelo)$/i;
+const ehEnv = (arquivo) => ENV.test(arquivo) && !MODELO_ENV.test(arquivo);
+const achadoEnv = (arquivo) => ({ nivel: "GRAVE", nome: "arquivo .env no Git", arquivo, linha: 1 });
+const temMarca = (conteudo) => IGNORAR.test(conteudo.replace(ENTRE_ASPAS, "$1$1"));
+
 // arquivo: o caminho precisa casar com todos os padrões.
 // semTexto: a regra ignora o que está entre aspas.
 const REGRAS = [
@@ -60,7 +67,7 @@ const REGRAS = [
 ];
 
 // Nomes com acento ou espaço chegam entre aspas quando core.quotePath está ligado.
-function lerCaminho(bruto) {
+function lerCaminho(bruto, prefixo = /^b\//) {
   let c = bruto.replace(/\t$/, "");
   if (c.startsWith('"') && c.endsWith('"')) {
     const simples = { n: 10, t: 9, r: 13, '"': 34, "\\": 92 };
@@ -73,13 +80,13 @@ function lerCaminho(bruto) {
     }
     c = Buffer.from(bytes).toString("utf8");
   }
-  return c.replace(/^b\//, "");
+  return c.replace(prefixo, "");
 }
 
 function varrerLinha(conteudo, arquivo, linha) {
   const achados = [];
   const semAspas = conteudo.replace(ENTRE_ASPAS, "$1$1");
-  const ignorada = IGNORAR.test(semAspas);
+  const ignorada = temMarca(conteudo);
   for (const r of REGRAS) {
     if (r.arquivo && !r.arquivo.every((re) => re.test(arquivo))) continue;
     const alvo = r.semTexto ? semAspas : conteudo;
@@ -96,11 +103,28 @@ export function varrer(diff) {
   // adicionada como "++ x" seria confundida com o cabeçalho "+++ arquivo".
   let faltaAntiga = 0;
   let faltaNova = 0;
+  let criado = false;
+  let origem = "";
+  // Achado do .env atual: a marca na primeira linha do arquivo vale para ele.
+  let env;
 
   for (const bruta of diff.split("\n")) {
     const texto = bruta.replace(/\r$/, "");
     if (faltaAntiga <= 0 && faltaNova <= 0) {
-      if (texto.startsWith("+++ ")) arquivo = lerCaminho(texto.slice(4));
+      if (texto.startsWith("diff --git ")) env = undefined;
+      if (texto.startsWith("--- ")) criado = texto === "--- /dev/null";
+      if (texto.startsWith("+++ ")) {
+        arquivo = lerCaminho(texto.slice(4));
+        env = criado && ehEnv(arquivo) ? achadoEnv(arquivo) : undefined;
+        if (env) achados.push(env);
+      }
+      // Arquivo binário ou só renomeado não tem a linha "+++".
+      const binario = /^Binary files \/dev\/null and (.+) differ$/.exec(texto);
+      if (binario && ehEnv(lerCaminho(binario[1]))) achados.push(achadoEnv(lerCaminho(binario[1])));
+      const de = /^(?:rename|copy) from (.+)$/.exec(texto);
+      if (de) origem = lerCaminho(de[1], "");
+      const para = /^(?:rename|copy) to (.+)$/.exec(texto);
+      if (para && !ehEnv(origem) && ehEnv(lerCaminho(para[1], ""))) achados.push(achadoEnv(lerCaminho(para[1], "")));
       const trecho = /^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/.exec(texto);
       if (trecho) {
         faltaAntiga = Number(trecho[1] ?? 1);
@@ -115,6 +139,7 @@ export function varrer(diff) {
       continue;
     }
     if (texto.startsWith("+")) {
+      if (env && linha === 1 && temMarca(texto.slice(1))) env.nivel = "IGNORADO";
       achados.push(...varrerLinha(texto.slice(1), arquivo, linha));
     } else {
       faltaAntiga--;
@@ -140,9 +165,15 @@ function varrerNovos() {
     // Pula link e pasta de outro repositório.
     if (!fs.lstatSync(caminho).isFile()) continue;
     const bytes = fs.readFileSync(caminho);
+    const linhas = bytes.toString("utf8").split("\n");
+    // Antes do teste de binário: um .env em UTF-16 também guarda segredo.
+    if (ehEnv(arquivo) && bytes.length) {
+      const env = achadoEnv(arquivo);
+      if (temMarca(linhas[0])) env.nivel = "IGNORADO";
+      achados.push(env);
+    }
     // Mesmo critério do Git para arquivo binário.
     if (bytes.subarray(0, 8000).includes(0)) continue;
-    const linhas = bytes.toString("utf8").split("\n");
     linhas.forEach((l, i) => achados.push(...varrerLinha(l.replace(/\r$/, ""), arquivo, i + 1)));
   }
   return achados;

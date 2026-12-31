@@ -1,7 +1,7 @@
 {
   "name": "skills-dev-ptbr",
   "description": "Skills em português para o dia a dia do programador: mensagem de commit, revisão de diff e depuração de erros.",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "author": { "name": "Carlos-Soares706" },
   "homepage": "https://github.com/Carlos-Soares706/skills-dev-ptbr",
   "repository": "https://github.com/Carlos-Soares706/skills-dev-ptbr",

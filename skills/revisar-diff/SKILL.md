@@ -24,7 +24,9 @@ node <pasta-da-skill>/scripts/varrer-diff.mjs --staged         # só o que está
 node <pasta-da-skill>/scripts/varrer-diff.mjs --base main      # a branch atual contra a main
 ```
 
-Ele aponta marcador de conflito, possível segredo, `debugger`, teste com `.only`, `fit` ou `fdescribe` (que faz os outros testes não rodarem), `console.log` e `TODO`. Em Python, aponta também `breakpoint()`, `pdb.set_trace()` e `print(` no começo da linha. Confira cada item no código: um `console.log` ou um `print` numa ferramenta de linha de comando está certo. O script não mostra o valor dos segredos. Não mostre você também.
+Ele aponta marcador de conflito, possível segredo, arquivo `.env` adicionado ao Git, `debugger`, teste com `.only`, `fit` ou `fdescribe` (que faz os outros testes não rodarem), `console.log` e `TODO`. Em Python, aponta também `breakpoint()`, `pdb.set_trace()` e `print(` no começo da linha. Confira cada item no código: um `console.log` ou um `print` numa ferramenta de linha de comando está certo. O script não mostra o valor dos segredos. Não mostre você também.
+
+Arquivo `.env` é apontado quando é novo no repositório (ou renomeado para `.env`), porque costuma guardar senhas. Os modelos `.env.example`, `.env.sample`, `.env.template`, `.env.dist`, `.env.exemplo` e `.env.modelo` passam. Se o arquivo não deveria subir, tire do stage com `git rm --cached <arquivo>` e coloque no `.gitignore`. Se ele só tem valores públicos e o usuário quer subir, a marca abaixo vale na primeira linha do arquivo.
 
 Uma linha com o comentário `varrer-diff: ignorar` (depois de `//`, `#`, `/*`, `<!--` ou `--`) não conta como erro, mas aparece como `IGNORADO`. Confira esses itens também, principalmente se a marca foi colocada nesta mudança. Não coloque a marca sem o usuário pedir.
 

@@ -7,7 +7,7 @@ De cima para baixo, por prioridade. Cada item é pequeno o bastante para um dia.
 - [x] revisar-diff: reconhecer `fdescribe`, `fit` e `test.describe.only`
 - [x] revisar-diff: apontar `print(` e `breakpoint()` esquecidos em Python
 - [x] revisar-diff: permitir ignorar uma linha com um comentário
-- [ ] revisar-diff: apontar arquivo `.env` adicionado ao Git
+- [x] revisar-diff: apontar arquivo `.env` adicionado ao Git
 - [ ] revisar-diff: acusar `debugger` com comentário no fim da linha (`debugger; // tirar`)
 - [ ] mensagem-de-commit: exemplo de como usar o script no hook `commit-msg`
 - [ ] mensagem-de-commit: limitar o tamanho das linhas do corpo, com exceção para links

@@ -1,5 +1,9 @@
 # Mudanças
 
+## 0.6.0 - 2026-12-31
+
+- revisar-diff: a varredura agora acusa como grave um arquivo `.env` novo no Git, mesmo que as senhas nele não tenham um formato conhecido. Vale também para arquivo renomeado para `.env` e para `.env` gravado em UTF-16. Modelos como `.env.example` não são acusados.
+
 ## 0.5.0 - 2026-12-30
 
 - revisar-diff: o comentário `varrer-diff: ignorar` tira uma linha da contagem, para falso positivo conhecido, como o `console.log` de uma ferramenta de linha de comando. A linha continua listada como `IGNORADO`, para ninguém esconder um problema sem a revisão ver.

@@ -206,3 +206,50 @@ test("linha ignorada não derruba a saída e aparece no resumo", () => {
     "0 grave(s), 1 aviso(s), 3 ignorado(s).",
   ]);
 });
+const novo = (arquivo, ...linhas) => diff(arquivo, ...linhas).replace(`--- a/${arquivo}`, "--- /dev/null");
+const resumo = (d) => varrer(d).map((a) => `${a.nivel} ${a.arquivo}:${a.linha} ${a.nome}`);
+
+test("acha arquivo .env adicionado ao Git", () => {
+  for (const arquivo of [".env", "api/.env", ".env.local", ".env.production", ".env.example.local"]) {
+    assert.deepEqual(resumo(novo(arquivo, "PORTA=3000", "DEBUG=1")), [`GRAVE ${arquivo}:1 arquivo .env no Git`], arquivo);
+  }
+  // Binário (o PowerShell 5.1 grava em UTF-16) e renomeado não têm a linha "+++".
+  const binario = "diff --git a/.env b/.env\nnew file mode 100644\nBinary files /dev/null and b/.env differ\n";
+  assert.deepEqual(resumo(binario), ["GRAVE .env:1 arquivo .env no Git"]);
+  const renomeado = (de, para) => `diff --git a/${de} b/${para}\nsimilarity index 100%\nrename from ${de}\nrename to ${para}\n`;
+  assert.deepEqual(resumo(renomeado("config.txt", "b/.env")), ["GRAVE b/.env:1 arquivo .env no Git"]);
+  assert.deepEqual(resumo(renomeado(".env", ".env.local")), []);
+});
+
+test("não acusa .env de exemplo, nem .env que já estava no Git", () => {
+  for (const arquivo of [".env.example", ".env.sample", ".env.template", ".env.dist", ".env.exemplo", ".env.local.example", "src/env.ts", ".envrc", ".env/leia.md"]) {
+    assert.deepEqual(resumo(novo(arquivo, "PORTA=")), [], arquivo);
+  }
+  assert.deepEqual(resumo(diff(".env", "PORTA=3000")), []);
+  const apagado = "--- a/.env\n+++ /dev/null\n@@ -1 +0,0 @@\n-PORTA=3000\n";
+  assert.deepEqual(resumo(apagado), []);
+});
+
+test("a marca na primeira linha ignora o .env que é para subir", () => {
+  assert.deepEqual(resumo(novo(".env", "# varrer-diff: ignorar (só valores públicos)", "PORTA=3000")), ["IGNORADO .env:1 arquivo .env no Git"]);
+  assert.deepEqual(resumo(novo(".env", "PORTA=3000", "# varrer-diff: ignorar")), ["GRAVE .env:1 arquivo .env no Git"]);
+});
+
+test("acha o .env num repositório real, antes e depois do git add", (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "varrer-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const git = (...a) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", ...a], { cwd: dir, stdio: "pipe" });
+  const rodar = (...a) => spawnSync(process.execPath, [script, ...a], { cwd: dir, encoding: "utf8" }).stdout.trim().split("\n");
+  git("init", "-q", "-b", "main");
+  git("commit", "-qm", "inicio", "--allow-empty");
+  fs.writeFileSync(path.join(dir, ".env"), "SENHA=abc\n");
+  fs.writeFileSync(path.join(dir, ".env.local"), Buffer.from("\uFEFFSENHA=abc\r\n", "utf16le"));
+  fs.writeFileSync(path.join(dir, ".env.vazio"), "");
+  const esperado = ["GRAVE .env:1 arquivo .env no Git", "GRAVE .env.local:1 arquivo .env no Git", "2 grave(s), 0 aviso(s)."];
+  assert.deepEqual(rodar(), esperado);
+  git("add", ".");
+  assert.deepEqual(rodar(), esperado);
+  assert.deepEqual(rodar("--staged"), esperado);
+  git("commit", "-qm", "x");
+  assert.deepEqual(rodar(), ["0 grave(s), 0 aviso(s)."]);
+});
