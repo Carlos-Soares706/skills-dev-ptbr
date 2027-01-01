@@ -1,5 +1,9 @@
 # Mudanças
 
+## 0.6.1 - 2027-01-01
+
+- revisar-diff: `debugger` com comentário no fim da linha agora é acusado, como em `debugger; // tirar` e `debugger; // eslint-disable-line no-debugger`. Antes, só era visto quando estava sozinho na linha.
+
 ## 0.6.0 - 2026-12-31
 
 - revisar-diff: a varredura agora acusa como grave um arquivo `.env` novo no Git, mesmo que as senhas nele não tenham um formato conhecido. Vale também para arquivo renomeado para `.env` e para `.env` gravado em UTF-16. Modelos como `.env.example` não são acusados.

@@ -8,7 +8,8 @@ De cima para baixo, por prioridade. Cada item é pequeno o bastante para um dia.
 - [x] revisar-diff: apontar `print(` e `breakpoint()` esquecidos em Python
 - [x] revisar-diff: permitir ignorar uma linha com um comentário
 - [x] revisar-diff: apontar arquivo `.env` adicionado ao Git
-- [ ] revisar-diff: acusar `debugger` com comentário no fim da linha (`debugger; // tirar`)
+- [x] revisar-diff: acusar `debugger` com comentário no fim da linha (`debugger; // tirar`)
+- [ ] revisar-diff: acusar `debugger` depois de outro código na mesma linha (`if (x) debugger;`)
 - [ ] mensagem-de-commit: exemplo de como usar o script no hook `commit-msg`
 - [ ] mensagem-de-commit: limitar o tamanho das linhas do corpo, com exceção para links
 - [ ] depurar-erro: guia para erro que só aparece às vezes

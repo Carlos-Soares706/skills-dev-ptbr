@@ -74,6 +74,20 @@ test("não confunde a palavra fit com teste", () => {
   assert.deepEqual(nomes("src/a.ts", "fit('contain')"), []);
   assert.deepEqual(nomes("tests/test_a.py", "fit('dados')"), []);
 });
+test("acha debugger com comentário no fim da linha", () => {
+  for (const l of [
+    "debugger; // tirar",
+    "  debugger // tirar",
+    "debugger;// eslint-disable-line no-debugger",
+    "debugger; /* tirar */",
+    "debugger /* continua na outra linha",
+  ]) assert.deepEqual(nomes("src/a.ts", l), ["debugger esquecido"], l);
+  const marcada = varrer(diff("src/a.ts", "debugger; // varrer-diff: ignorar"));
+  assert.deepEqual(marcada.map((a) => a.nivel), ["IGNORADO"]);
+  for (const l of ["// debugger; // tirar", "/* debugger; */", "debuggerAtivo // tirar", "debugger: true, // opção", "debugger = 1 // x", 'const s = "debugger; // tirar"']) {
+    assert.deepEqual(nomes("src/a.ts", l), [], l);
+  }
+});
 test("olha só as linhas adicionadas e acerta o número da linha", () => {
   const d = "--- a/x.js\n+++ b/x.js\n@@ -10,3 +10,3 @@ f()\n ctx\n-console.log(1)\n+console.log(2)\n fim\n@@ -40 +40,2 @@\n a\n+debugger\n";
   assert.deepEqual(varrer(d).map((a) => `${a.arquivo}:${a.linha}`), ["x.js:11", "x.js:41"]);

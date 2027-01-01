@@ -36,7 +36,7 @@ const REGRAS = [
     nome: "possível segredo",
     re: /\b(?:AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{36,}|github_pat_\w{50,}|sk_live_[A-Za-z0-9]{16,}|xox[abprs]-[A-Za-z0-9-]{20,})/,
   },
-  { nivel: "GRAVE", nome: "debugger esquecido", re: /^\s*debugger\s*;?\s*$/, arquivo: [JS] },
+  { nivel: "GRAVE", nome: "debugger esquecido", re: /^\s*debugger\s*;?\s*(?:$|\/[/*])/, arquivo: [JS] },
   {
     nivel: "GRAVE",
     nome: "breakpoint esquecido",
