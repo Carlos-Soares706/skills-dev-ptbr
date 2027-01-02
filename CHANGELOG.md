@@ -1,5 +1,9 @@
 # Mudanças
 
+## 0.6.2 - 2027-01-02
+
+- revisar-diff: `debugger` na mesma linha que outro código agora é acusado, como em `if (x) debugger;`, `() => { debugger; somar(); }` e `debugger; return total;`. Dentro de comentário ou de texto entre aspas, continua sem ser acusado.
+
 ## 0.6.1 - 2027-01-01
 
 - revisar-diff: `debugger` com comentário no fim da linha agora é acusado, como em `debugger; // tirar` e `debugger; // eslint-disable-line no-debugger`. Antes, só era visto quando estava sozinho na linha.

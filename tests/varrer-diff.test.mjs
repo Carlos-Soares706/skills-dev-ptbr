@@ -88,6 +88,34 @@ test("acha debugger com comentário no fim da linha", () => {
     assert.deepEqual(nomes("src/a.ts", l), [], l);
   }
 });
+test("acha debugger junto com outro código na mesma linha", () => {
+  for (const l of [
+    "if (x) debugger;",
+    "  if (total < 0) debugger",
+    "if (x) { debugger }",
+    "itens.forEach((i) => { debugger; somar(i); });",
+    "} else debugger;",
+    "carregar(); debugger; // tirar",
+    "debugger; return total;",
+    "case 1: debugger; break;",
+    "default: debugger;",
+    "/* tirar */ debugger;",
+    'if (url === "http://a.b") debugger;',
+  ]) assert.deepEqual(nomes("src/a.ts", l), ["debugger esquecido"], l);
+  for (const l of [
+    "// if (x) debugger;",
+    "somar(); // antes era: if (x) debugger;",
+    "/* if (x) debugger; */",
+    " * if (x) debugger;",
+    'const s = "if (x) debugger;";',
+    "abrir(painel.debugger);",
+    "const { debugger: d } = painel;",
+    "const o = { debugger: true };",
+    "const o = { debugger() {} };",
+    "if (x) debuggerAtivo();",
+    "<p>Abra o debugger; depois recarregue</p>",
+  ]) assert.deepEqual(nomes("src/a.tsx", l), [], l);
+});
 test("olha só as linhas adicionadas e acerta o número da linha", () => {
   const d = "--- a/x.js\n+++ b/x.js\n@@ -10,3 +10,3 @@ f()\n ctx\n-console.log(1)\n+console.log(2)\n fim\n@@ -40 +40,2 @@\n a\n+debugger\n";
   assert.deepEqual(varrer(d).map((a) => `${a.arquivo}:${a.linha}`), ["x.js:11", "x.js:41"]);
